@@ -1,13 +1,13 @@
 from fastapi import UploadFile, HTTPException
 from fastapi.responses import Response
-import requests
+import httpx
 from PIL import Image, ImageDraw
 import numpy as np
 from io import BytesIO
 import json
 
 # Import configuration
-from config import SANDBOX_API_KEY, PHOTOROOM_SANDBOX_ENDPOINT, logger
+from config import SANDBOX_API_KEY, PHOTOROOM_SANDBOX_ENDPOINT, logger, get_async_client
 
 async def process_image_with_photoroom(
     file: UploadFile,
@@ -143,7 +143,13 @@ async def process_image_with_photoroom(
         # 2. Blend the result with the original image based on the selection
         if has_selection:
             # Call the PhotoRoom API to process the whole image
-            response = requests.post(PHOTOROOM_SANDBOX_ENDPOINT, headers=headers, files=files_payload, data=data_payload)
+            async with await get_async_client() as client:
+                response = await client.post(
+                    PHOTOROOM_SANDBOX_ENDPOINT,
+                    headers=headers,
+                    files=files_payload,
+                    data=data_payload
+                )
             
             if response.status_code != 200:
                 # Return structured error
@@ -182,7 +188,13 @@ async def process_image_with_photoroom(
             return Response(content=output_buffer.getvalue(), media_type="image/png")
         else:
             # Call the PhotoRoom API normally (process the whole image)
-            response = requests.post(PHOTOROOM_SANDBOX_ENDPOINT, headers=headers, files=files_payload, data=data_payload)
+            async with await get_async_client() as client:
+                response = await client.post(
+                    PHOTOROOM_SANDBOX_ENDPOINT,
+                    headers=headers,
+                    files=files_payload,
+                    data=data_payload
+                )
             
             if response.status_code != 200:
                 # Return structured error for Next.js frontend
