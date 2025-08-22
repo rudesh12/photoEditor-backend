@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import logging
 import cohere
 import os
@@ -28,6 +31,19 @@ CORS_ORIGINS = ["https://photoeditor-frontend.vercel.app"]  # Frontend URL
 CORS_CREDENTIALS = True
 CORS_METHODS = ["*"]
 CORS_HEADERS = ["*"]
+
+# Cache settings
+CACHE_DIR = os.environ.get("CACHE_DIR", "image_cache")
+MAX_CACHE_SIZE_MB = int(os.environ.get("MAX_CACHE_SIZE_MB", 200))  # Default 200MB for Render free tier
+MAX_CACHE_AGE_HOURS = int(os.environ.get("MAX_CACHE_AGE_HOURS", 24))  # Default 24 hours
+
+# Initialize the image cache
+from image_cache import ImageCache
+image_cache = ImageCache(
+    cache_dir=CACHE_DIR,
+    max_size_mb=MAX_CACHE_SIZE_MB,
+    max_age_hours=MAX_CACHE_AGE_HOURS
+)
 
 # Async HTTP client for making non-blocking API calls
 async def get_async_client():
