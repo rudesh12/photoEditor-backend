@@ -8,7 +8,13 @@ import json
 
 # Import configuration
 from config import SANDBOX_API_KEY, PHOTOROOM_SANDBOX_ENDPOINT, logger, get_async_client
+# Import the cache
+from image_cache import ImageCache
 
+# Initialize the cache
+image_cache = ImageCache(cache_dir="image_cache", max_size_mb=200, max_age_hours=24)
+
+@image_cache.cache_image_processing
 async def process_image_with_photoroom(
     file: UploadFile,
     background_color: str = None,

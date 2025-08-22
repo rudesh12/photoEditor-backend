@@ -4,6 +4,8 @@ import json
 import time
 import logging
 from functools import wraps
+from fastapi import UploadFile
+from io import BytesIO
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +52,24 @@ class ImageCache:
             logger.error(f"Error during cache cleanup: {e}")
     
     def cache_image_processing(self, func):
-        """Decorator to cache image processing results to disk with size limits"""
+        """Decorator to cache image processing results based on file and parameters"""
         @wraps(func)
-        async def wrapper(image_data, *args, **kwargs):
+        async def wrapper(file: UploadFile, *args, **kwargs):
             # Periodically clean cache
             self.clean_old_cache_files()
             
+            # Read file contents
+            file_position = file.file.tell()
+            file_contents = await file.read()
+            await file.seek(0)  # Reset file position for subsequent reads
+            
             # Create unique hash based on image data and processing parameters
-            params_str = json.dumps(kwargs, sort_keys=True)
-            hash_input = image_data + params_str.encode('utf-8')
+            # Filter out parameters that shouldn't affect caching
+            cache_kwargs = {k: v for k, v in kwargs.items() if v is not None}
+            params_str = json.dumps(cache_kwargs, sort_keys=True)
+            
+            # Create hash from file contents and parameters
+            hash_input = file_contents + params_str.encode('utf-8')
             cache_key = hashlib.md5(hash_input).hexdigest()
             cache_path = os.path.join(self.cache_dir, f"{cache_key}.png")
             
@@ -66,21 +77,29 @@ class ImageCache:
             if os.path.exists(cache_path):
                 logger.info(f"Cache hit: {cache_key}")
                 with open(cache_path, 'rb') as f:
-                    return f.read()
+                    cached_data = f.read()
+                    from fastapi.responses import Response
+                    return Response(content=cached_data, media_type="image/png")
             
             # Process image if not cached
             logger.info(f"Cache miss: {cache_key}")
-            result = await func(image_data, *args, **kwargs)
+            result = await func(file, *args, **kwargs)
             
-            # Cache the result
-            with open(cache_path, 'wb') as f:
-                if isinstance(result, bytes):
-                    f.write(result)
-                else:
-                    # Handle case where result might be something else
-                    logger.warning("Result is not bytes, cannot cache")
-                    return result
+            # Cache the result if it's a valid image response
+            try:
+                # Extract content from Response object
+                if hasattr(result, 'body'):
+                    content = result.body
                     
+                    # Only cache successful responses with image content
+                    if (hasattr(result, 'status_code') and result.status_code == 200 and
+                            hasattr(result, 'media_type') and 'image' in result.media_type):
+                        with open(cache_path, 'wb') as f:
+                            f.write(content)
+                            logger.debug(f"Cached result to {cache_path}")
+            except Exception as e:
+                logger.error(f"Error caching result: {e}")
+                
             return result
         
         return wrapper
