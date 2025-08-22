@@ -1,5 +1,6 @@
 import json
 import re
+from typing import Dict, List
 
 # Import configuration
 from config import cohere_client, logger
@@ -42,20 +43,23 @@ def parse_image_command(text):
     # No command detected
     return {"action": "none"}
 
-conversation = []  # Store recent messages for context
+# Session-based conversation storage
+conversation_store: Dict[str, List[str]] = {}
 
-def interpret_user_request(query: str) -> dict:
+def interpret_user_request(query: str, session_id: str) -> dict:
     """
     Unify Cohere and local command parsing.
-    Updated to support multiple actions in a single request.
+    Updated to support multiple actions in a single request and session-based conversation.
     """
     try:
-        conversation_context = "\n".join([f"User: {msg}" for msg in conversation[-3:]])
+        # Get conversation history for this session (or empty list if new session)
+        session_conversation = conversation_store.get(session_id, [])
+        conversation_context = "\n".join([f"User: {msg}" for msg in session_conversation[-3:]])
         
         cohere_resp = cohere_client.generate(
             model="command-r-plus",
             prompt=f"{PHOTOEDITOR_SYSTEM_PROMPT}\n\nConversation history:\n{conversation_context}\n\nUser's current request: {query}\n\nRespond with only the JSON object:",
-            max_tokens=200,  # Increased for multi-action responses
+            max_tokens=200,
             temperature=0.1
         )
         
@@ -99,10 +103,20 @@ def interpret_user_request(query: str) -> dict:
     
     return command_data
 
-async def chat_with_cohere(query: str):
+async def chat_with_cohere(query: str, session_id: str = "default"):
     """Process a user query with the Cohere agent"""
-    conversation.append(query)
-    action_data = interpret_user_request(query)
+    # Initialize session if it doesn't exist
+    if session_id not in conversation_store:
+        conversation_store[session_id] = []
+    
+    # Add query to session history
+    conversation_store[session_id].append(query)
+    
+    # Keep only the most recent messages to prevent memory issues
+    if len(conversation_store[session_id]) > 10:
+        conversation_store[session_id] = conversation_store[session_id][-10:]
+    
+    action_data = interpret_user_request(query, session_id)
 
     # Check if we have multiple actions
     if "actions" in action_data and action_data["actions"]:

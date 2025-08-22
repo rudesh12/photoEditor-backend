@@ -144,12 +144,21 @@ async def process_image_with_photoroom(
         if has_selection:
             # Call the PhotoRoom API to process the whole image
             async with await get_async_client() as client:
-                response = await client.post(
-                    PHOTOROOM_SANDBOX_ENDPOINT,
-                    headers=headers,
-                    files=files_payload,
-                    data=data_payload
-                )
+                try:
+                    response = await client.post(
+                        PHOTOROOM_SANDBOX_ENDPOINT,
+                        headers=headers,
+                        files=files_payload,
+                        data=data_payload,
+                        timeout=15  # Add 15 second timeout
+                    )
+                except httpx.TimeoutException:
+                    logger.error("PhotoRoom API request timed out")
+                    return Response(
+                        content=json.dumps({"error": "PhotoRoom API request timed out. Please try again."}),
+                        media_type="application/json", 
+                        status_code=504
+                    )
             
             if response.status_code != 200:
                 # Return structured error
@@ -189,12 +198,21 @@ async def process_image_with_photoroom(
         else:
             # Call the PhotoRoom API normally (process the whole image)
             async with await get_async_client() as client:
-                response = await client.post(
-                    PHOTOROOM_SANDBOX_ENDPOINT,
-                    headers=headers,
-                    files=files_payload,
-                    data=data_payload
-                )
+                try:
+                    response = await client.post(
+                        PHOTOROOM_SANDBOX_ENDPOINT,
+                        headers=headers,
+                        files=files_payload,
+                        data=data_payload,
+                        timeout=15  # Add 15 second timeout
+                    )
+                except httpx.TimeoutException:
+                    logger.error("PhotoRoom API request timed out")
+                    return Response(
+                        content=json.dumps({"error": "PhotoRoom API request timed out. Please try again."}),
+                        media_type="application/json", 
+                        status_code=504
+                    )
             
             if response.status_code != 200:
                 # Return structured error for Next.js frontend
