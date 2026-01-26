@@ -19,9 +19,9 @@ except KeyError as e:
     logger.error(f"Missing required environment variable: {e}")
     raise
 
-# Initialize Cohere client
+# Initialize Cohere client (V2 for Chat API)
 try:
-    cohere_client = cohere.Client(os.environ["COHERE_API_KEY"])
+    cohere_client = cohere.ClientV2(os.environ["COHERE_API_KEY"])
 except KeyError as e:
     logger.error(f"Missing required environment variable: {e}")
     raise

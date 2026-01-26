@@ -56,14 +56,23 @@ def interpret_user_request(query: str, session_id: str) -> dict:
         session_conversation = conversation_store.get(session_id, [])
         conversation_context = "\n".join([f"User: {msg}" for msg in session_conversation[-3:]])
         
-        cohere_resp = cohere_client.generate(
-            model="command-r-plus",
-            prompt=f"{PHOTOEDITOR_SYSTEM_PROMPT}\n\nConversation history:\n{conversation_context}\n\nUser's current request: {query}\n\nRespond with only the JSON object:",
+        cohere_resp = cohere_client.chat(
+            model="command-a-03-2025",
+            messages=[
+                {
+                    "role": "system",
+                    "content": PHOTOEDITOR_SYSTEM_PROMPT
+                },
+                {
+                    "role": "user",
+                    "content": f"Conversation history:\n{conversation_context}\n\nUser's current request: {query}\n\nRespond with only the JSON object:"
+                }
+            ],
             max_tokens=200,
             temperature=0.1
         )
         
-        command_text = cohere_resp.generations[0].text.strip()
+        command_text = cohere_resp.message.content[0].text.strip()
         json_match = re.search(r'(\{.*\})', command_text, re.DOTALL)
         if json_match:
             command_text = json_match.group(1)
@@ -184,13 +193,22 @@ async def chat_with_cohere(query: str, session_id: str = "default"):
         return {"answer": result, "command": action_data}
 
     try:
-        cohere_resp = cohere_client.generate(
-            model="command-r-plus",  
-            prompt=f"{GENERAL_HELP_PROMPT} {query}", 
+        cohere_resp = cohere_client.chat(
+            model="command-a-03-2025",
+            messages=[
+                {
+                    "role": "system",
+                    "content": GENERAL_HELP_PROMPT
+                },
+                {
+                    "role": "user",
+                    "content": query
+                }
+            ],
             max_tokens=150,
             temperature=0.2
         )
-        text_answer = cohere_resp.generations[0].text.strip()
+        text_answer = cohere_resp.message.content[0].text.strip()
     except Exception as e:
         logger.error(f"Error generating response with Cohere: {str(e)}")
         text_answer = f"Error processing request via Cohere: {str(e)}"
